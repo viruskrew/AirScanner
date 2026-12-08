@@ -1,0 +1,45 @@
+name: Bug report
+description: Report a problem with AirScanner, its USB connection, or the scanner firmware.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [existing issues](https://github.com/viruskrew/AirScanner/issues) and the [setup guide](https://github.com/viruskrew/AirScanner#quick-start) before submitting. This report is public. Remove Bluetooth addresses, device serial numbers, and other personal details from logs and screenshots.
+  - type: input
+    id: version
+    attributes:
+      label: AirScanner version
+      description: Use the release tag, APK filename, or the version shown in About.
+      placeholder: v1.66.9-r2
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Phone model and Android version
+      placeholder: Samsung Galaxy S24 Ultra, Android 16
+  - type: input
+    id: board
+    attributes:
+      label: Scanner board and USB setup
+      description: Include the board model, whether you connected it directly or through an adapter, and whether AirScanner showed LIVE · XIAO USB.
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the steps that led to the problem and how often it happens.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or relevant logs
+      description: Attach a screenshot or paste a short, redacted log excerpt if available.
