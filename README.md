@@ -10,9 +10,19 @@ Scan your car, room, or workspace with a Seeed Studio XIAO ESP32-C3. Move the US
 
 ## Screenshots
 
-| Scanner | Meter + trace | Meter only | Trace only |
-| :---: | :---: | :---: | :---: |
-| <a href="docs/images/screenshots/01-scanner.png"><img src="docs/images/screenshots/01-scanner.png" alt="Scanner" width="192"></a> | <a href="docs/images/screenshots/02-meter-and-trace.png"><img src="docs/images/screenshots/02-meter-and-trace.png" alt="Meter + trace" width="192"></a> | <a href="docs/images/screenshots/03-meter-only.png"><img src="docs/images/screenshots/03-meter-only.png" alt="Meter only" width="192"></a> | <a href="docs/images/screenshots/04-trace-only.png"><img src="docs/images/screenshots/04-trace-only.png" alt="Trace only" width="192"></a> |
+**Scanner and live tracking** · Pick an advertising device in the scanner, then follow its signal on the meter and eight-second trace. Tap any screenshot for the full image.
+
+<p align="center">
+  <a href="docs/images/screenshots/01-scanner.png"><img src="docs/images/screenshots/01-scanner.png" alt="Scanner" width="320"></a>
+  <a href="docs/images/screenshots/02-meter-and-trace.png"><img src="docs/images/screenshots/02-meter-and-trace.png" alt="Meter + trace" width="320"></a>
+</p>
+
+**Meter or trace** · Use the large meter for a quick reading or follow the trace to see how the signal changes as you move.
+
+<p align="center">
+  <a href="docs/images/screenshots/03-meter-only.png"><img src="docs/images/screenshots/03-meter-only.png" alt="Meter only" width="320"></a>
+  <a href="docs/images/screenshots/04-trace-only.png"><img src="docs/images/screenshots/04-trace-only.png" alt="Trace only" width="320"></a>
+</p>
 
 ## Why AirScanner exists
 
@@ -90,13 +100,25 @@ On this XIAO board preset, the CLI value `CDCOnBoot=default` corresponds to **En
 
 ### If something goes wrong
 
-| Symptom | Check |
-| --- | --- |
-| The board never appears under **Port** | Try a USB data cable and a different USB port. Dev boards with two USB sockets may have a separate native USB socket. Select the connector specified by the board vendor. |
-| Upload stalls or the port disappears | Close Serial Monitor and press **RESET**. If needed, unplug the XIAO, hold **BOOT**, reconnect USB, then release **BOOT**. Select the port again and repeat the upload. [Seeed setup and recovery guide](https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/) |
-| Upload succeeds but Serial Monitor stays blank | Confirm the XIAO board preset and **USB CDC On Boot**. Reopen the current serial port, choose 115200 and press **RESET**. |
-| Reports appear on the PC but the phone stays offline | Unplug from the PC and use a USB data cable to a host-capable Android phone. Open AirScanner and tap **USB** to grant access. Close any other app using the XIAO. |
-| The app is live but the list is empty | Try **All BLE devices** and **Weak + strong**, then test near a device that is actively advertising over BLE. |
+**The board never appears under Port**
+
+Try a USB data cable and a different USB port. Dev boards with two USB sockets may have a separate native USB socket. Select the connector specified by the board vendor.
+
+**Upload stalls or the port disappears**
+
+Close Serial Monitor and press **RESET**. If needed, unplug the XIAO, hold **BOOT**, reconnect USB, then release **BOOT**. Select the port again and repeat the upload. [Seeed setup and recovery guide](https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/)
+
+**Upload succeeds but Serial Monitor stays blank**
+
+Confirm the XIAO board preset and **USB CDC On Boot**. Reopen the current serial port, choose 115200 and press **RESET**.
+
+**Reports appear on the PC but the phone stays offline**
+
+Unplug from the PC and use a USB data cable to a host-capable Android phone. Open AirScanner and tap **USB** to grant access. Close any other app using the XIAO.
+
+**The app is live but the list is empty**
+
+Try **All BLE devices** and **Weak + strong**, then test near a device that is actively advertising over BLE.
 
 The firmware uses active BLE scanning to receive advertisements and scan responses. It streams reports to the phone over USB serial. Each report contains an advertised address, signal strength, and optional advertisement metadata. The phone uses its USB connection to read those reports.
 
@@ -110,19 +132,25 @@ The firmware uses Arduino-ESP32's BLE scanner. The Android app also expects **Es
 
 Build checks used **Arduino-ESP32 3.3.6** and the same AirScanner sketch. A compile check verifies the board target can build the sketch. Android operation also depends on the board exposing the expected USB interface and providing steady power.
 
-| Board or chip family | Sketch on 3.3.6 | Direct Android USB |
-| --- | --- | --- |
-| **Seeed Studio XIAO ESP32-C3** | Compiled | **Tested on Galaxy S24 Ultra.** Use the board's USB-C port and **USB CDC On Boot → Enabled**. |
-| ESP32-C3 boards with native USB | Compiled | Candidate. Check the exact board's wiring. The stock USB jacks on Espressif's [DevKitM-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c3/esp32-c3-devkitm-1/user_guide.html) and [DevKitC-02](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c3/esp32-c3-devkitc-02/user_guide.html) use a UART bridge. |
-| [Seeed Studio XIAO ESP32-C6](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/) | Compiled | Candidate. Keep **USB CDC On Boot** enabled and verify USB on the specific board. |
-| [Seeed Studio XIAO ESP32-C5](https://wiki.seeedstudio.com/xiao_esp32c5_getting_started/) | Compiled | Candidate. Keep **USB CDC On Boot** enabled and verify USB on the specific board. Scanning here still uses BLE, which runs in the 2.4 GHz band. |
-| [Seeed Studio XIAO ESP32-S3](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/) | Compiled | Candidate. Choose **Hardware CDC and JTAG** and enable CDC on boot. On other S3 boards, use the native USB port. |
-| Seeed Studio XIAO ESP32-S3 Plus | Compiled | Candidate with the same USB mode and CDC settings as the XIAO S3. |
-| ESP32-H2 Dev Module preset, e.g. [ESP32-H2-DevKitM-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32h2/esp32-h2-devkitm-1/user_guide.html) | Compiled | Candidate. Enable USB CDC on boot and use the native **ESP32-H2 USB** connector on the DevKitM-1. |
-| Original ESP32 Dev Module, e.g. ESP32-WROOM-32 and ESP32-WROVER boards | Compiled | Firmware can use serial on the computer. The current Android app has no driver for the separate USB-to-UART bridge. |
-| ESP32-C2 / ESP8684 and ESP32-C61 | Outside this Arduino IDE build matrix. Espressif documents an ESP-IDF component or rebuilt-library setup. | Outside the supported setup. |
-| ESP32-S2, ESP32-P4, ESP8266 | Outside this build matrix. These chips lack a built-in BLE radio for this sketch. | Outside the supported setup. |
-| ESP32-S31, ESP32-H21, ESP32-H4 and other unlisted boards | Unverified with this sketch and toolchain. | Unverified. |
+#### Tested on Android
+
+- **Seeed Studio XIAO ESP32-C3** · **Tested on Galaxy S24 Ultra.** Use the board's USB-C port and **USB CDC On Boot → Enabled**.
+
+#### Compiled, pending Android verification
+
+- ESP32-C3 boards with native USB · Check the exact board's wiring. The stock USB jacks on Espressif's [DevKitM-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c3/esp32-c3-devkitm-1/user_guide.html) and [DevKitC-02](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c3/esp32-c3-devkitc-02/user_guide.html) use a UART bridge.
+- [Seeed Studio XIAO ESP32-C6](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/) · Keep **USB CDC On Boot** enabled and verify USB on the specific board.
+- [Seeed Studio XIAO ESP32-C5](https://wiki.seeedstudio.com/xiao_esp32c5_getting_started/) · Keep **USB CDC On Boot** enabled and verify USB on the specific board. Scanning here still uses BLE, which runs in the 2.4 GHz band.
+- [Seeed Studio XIAO ESP32-S3](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/) · Choose **Hardware CDC and JTAG** and enable CDC on boot. On other S3 boards, use the native USB port.
+- Seeed Studio XIAO ESP32-S3 Plus · Use the same USB mode and CDC settings as the XIAO S3.
+- ESP32-H2 Dev Module preset, e.g. [ESP32-H2-DevKitM-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32h2/esp32-h2-devkitm-1/user_guide.html) · Enable USB CDC on boot and use the native **ESP32-H2 USB** connector on the DevKitM-1.
+
+#### Other targets
+
+- Original ESP32 Dev Module, e.g. ESP32-WROOM-32 and ESP32-WROVER boards · Compiled. Firmware can use serial on the computer. The current Android app has no driver for the separate USB-to-UART bridge.
+- ESP32-C2 / ESP8684 and ESP32-C61 · Outside this Arduino IDE build matrix. Espressif documents an ESP-IDF component or rebuilt-library setup.
+- ESP32-S2, ESP32-P4, ESP8266 · Outside this build matrix. These chips lack a built-in BLE radio for this sketch.
+- ESP32-S31, ESP32-H21, ESP32-H4 and other unlisted boards · Unverified with this sketch and toolchain.
 
 Other examples with native USB include Espressif's [ESP32-C6-DevKitC-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c6/esp32-c6-devkitc-1/user_guide.html) and [ESP32-C5-DevKitC-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32c5/esp-dev-kits-en-master-esp32c5.pdf#page=8). Check the native connector on these boards. The XIAO ESP32-S3 Sense uses an S3 board with an optional expansion board, so the S3 instructions are the relevant starting point for it. [Seeed XIAO ESP32-S3 series](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/)
 
