@@ -34,6 +34,12 @@ In an early 30-second test per setup, the XIAO recorded **17 BLE addresses** and
 
 ## Quick start
 
+> **[Open AirScanner Web Flasher →](https://viruskrew.github.io/AirScanner/)** · Seeed Studio XIAO ESP32-C3 (4 MB)
+>
+> Skip step 1 below. Connect the board by USB, open the link in desktop Chrome or Edge, choose **Connect XIAO**, select the port and confirm **Install firmware**. This replaces all data on the board. Once verified, continue with step 2. No Arduino IDE required.
+>
+> [Download firmware (.bin)](https://github.com/viruskrew/AirScanner/releases/download/v1.66.9-r2/AirScanner-XIAO-ESP32C3-v1.66.9-r2.bin) · [Android APK and checksums](https://github.com/viruskrew/AirScanner/releases/tag/v1.66.9-r2)
+
 **You need** an Android 8.0+ phone with USB host / OTG support, a **XIAO ESP32-C3** with its 2.4 GHz antenna, and a USB data cable. The setup was tested with a Galaxy S24 Ultra.
 
 1. **Flash the XIAO.** On a computer, open the AirScanner sketch in Arduino IDE and upload it using the **XIAO_ESP32C3** preset. [See the flashing guide below](#flash-the-xiao) for the board package and USB settings.

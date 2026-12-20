@@ -1,0 +1,15 @@
+import fs from "node:fs";
+import {createHash} from "node:crypto";
+import {build} from "esbuild";
+const file="AirScanner-XIAO-ESP32C3-v1.66.9-r2.bin";
+const data=fs.readFileSync(process.argv[2]);
+const hash=createHash("sha256").update(data).digest("hex");
+if(data.length!==4194304 || !fs.readFileSync("app.mjs","utf8").includes('"'+hash+'"')) throw Error("Unexpected firmware. Use the pinned release file.");
+fs.mkdirSync("dist",{recursive:true});
+fs.writeFileSync("dist/"+file,data);
+fs.writeFileSync("dist/SHA256SUMS.txt",hash+"  "+file+"\n");
+for(const asset of ["index.html","style.css","mark.svg","probe.svg"])fs.copyFileSync(asset,"dist/"+asset);
+fs.writeFileSync("dist/.nojekyll","");
+const licenses=["esptool-js/LICENSE","js-md5/LICENSE.txt","atob-lite/LICENSE.md","pako/LICENSE"];
+fs.writeFileSync("dist/licenses.txt",licenses.map(p=>p+"\n"+fs.readFileSync("node_modules/"+p,"utf8")).join("\n\n"));
+await build({entryPoints:["app.mjs"],bundle:true,platform:"browser",target:"chrome100",outfile:"dist/app.js",minify:true,legalComments:"inline"});
