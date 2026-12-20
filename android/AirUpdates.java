@@ -6,7 +6,7 @@ import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONObject;
 
 final class AirUpdates {
-    static final String VERSION="1.70.0";
+    static final String VERSION="1.70.1";
     static final String RELEASES="https://github.com/viruskrew/AirScanner/releases/latest";
     static boolean newer(String tag) {
         if(!tag.matches("v?[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6}(-r[0-9]{1,6})?")) return false;

@@ -12,7 +12,7 @@ import java.util.zip.DeflaterOutputStream;
 final class XiaoFlash {
     interface Progress { void report(String phase, int percent); }
     static final int SIZE = 4 * 1024 * 1024;
-    static final String HASH = "91555b48618a44a2253f5f534649fcbf2bb529f537d015edd23e290e9204651e";
+    static final String HASH = "c2dcc11b60ff6841bc23c1401816a3d38bfcb15239c9b8025c72a42cf5b3b9f6";
     private final UsbDeviceConnection port;
     private UsbInterface control, data;
     private UsbEndpoint in, out;

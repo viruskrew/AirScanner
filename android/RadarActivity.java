@@ -115,6 +115,25 @@ public class RadarActivity extends Activity {
     private boolean usbPermissionDenied;
     private Thread reader, previousReader;
     private volatile long lastUsbMessage;
+    private volatile String probeIdentity="";
+    private TextView moduleLine;
+    private LinearLayout scannerPanes;
+    private LinearLayout radarColumn, devicesColumn;
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        arrangeScanner();
+    }
+    private void arrangeScanner() {
+        if(scannerPanes==null) return;
+        boolean wide=getResources().getConfiguration().screenWidthDp>=620 && layout!=2;
+        scannerPanes.setOrientation(wide?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
+        for(int i=0;i<scannerPanes.getChildCount();i++) {
+            LinearLayout.LayoutParams params=wide?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2);
+            if(wide && i==1) params.leftMargin=dp(14);
+            scannerPanes.getChildAt(i).setLayoutParams(params);
+        }
+    }
     private long usbOpened;
     private String connectionStatus = "Connect XIAO via USB-C";
     private SharedPreferences saved;
@@ -327,7 +346,7 @@ public class RadarActivity extends Activity {
                     disconnect();
                     connectionStatus = "XIAO disconnected";
                     probeMessage="";
-                    if(probeStatus!=null) probeStatus.setText(boardStatus());
+                    boardControls();
                 }
             }
         }
@@ -401,6 +420,7 @@ public class RadarActivity extends Activity {
         if (tone != null) tone.stopTone();
         if (vibrator != null) vibrator.cancel();
         if (reader != null) disconnect();
+        if(!programming) { probeMessage=""; boardControls(); }
         super.onPause();
     }
 
@@ -431,12 +451,70 @@ public class RadarActivity extends Activity {
         return view;
     }
 
+    private int tintPanel(int percent) {
+        return Color.rgb((Color.red(panelColor)*(100-percent)+Color.red(accent)*percent)/100,
+            (Color.green(panelColor)*(100-percent)+Color.green(accent)*percent)/100,
+            (Color.blue(panelColor)*(100-percent)+Color.blue(accent)*percent)/100);
+    }
+
+    private RippleDrawable controlSurface(boolean active) {
+        GradientDrawable shape=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            active?new int[]{accent,accent}:new int[]{tintPanel(9),tintPanel(3)});
+        shape.setCornerRadius(dp(14));
+        shape.setStroke(dp(1),active?accent:tintPanel(27));
+        return new RippleDrawable(ColorStateList.valueOf(((active?background:accent)&0xffffff)|0x39000000),shape,null);
+    }
+
+    // Draw lightweight theme-aware badges without external fonts or image downloads.
+    private View badgeFor(String label) {
+        return new View(this) {
+            final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(Canvas c) {
+                c.save();
+                c.scale(getWidth()/32f,getHeight()/32f);
+                pen.setStyle(Paint.Style.FILL);
+                pen.setColor(tintPanel(14));
+                c.drawCircle(16,16,16,pen);
+                pen.setStyle(Paint.Style.STROKE);
+                pen.setStrokeWidth(1.6f);
+                pen.setStrokeCap(Paint.Cap.ROUND);
+                pen.setColor(accent);
+                if(label.contains("XIAO") || label.contains("USB")) {
+                    c.drawRoundRect(10,10,22,22,2,2,pen);
+                    c.drawRect(14,14,18,18,pen);
+                    for(int j=12;j<=20;j+=4) {
+                        c.drawLine(j,7,j,10,pen); c.drawLine(j,22,j,25,pen);
+                        c.drawLine(7,j,10,j,pen); c.drawLine(22,j,25,j,pen);
+                    }
+                } else if(label.startsWith("Update") || label.contains("Flasher")) {
+                    c.drawLine(16,7,16,19,pen);
+                    c.drawLine(11,14,16,19,pen); c.drawLine(21,14,16,19,pen);
+                    c.drawLine(9,23,23,23,pen);
+                } else if(label.contains("layout") || label.contains("cards") || label.contains("display")) {
+                    c.drawRoundRect(8,9,24,23,2,2,pen); c.drawLine(8,14,24,14,pen);
+                    c.drawLine(14,14,14,23,pen);
+                } else if(label.contains("colors") || label.contains("Theme")) {
+                    c.drawCircle(13,18,5,pen); c.drawCircle(19,18,5,pen); c.drawCircle(16,13,5,pen);
+                } else if(label.contains("About") || label.contains("Help")) {
+                    c.drawCircle(16,16,8,pen); c.drawLine(16,15,16,20,pen); c.drawPoint(16,12,pen);
+                } else {
+                    for(int j=0;j<5;j++) {
+                        int h=j==2?8:j%2==1?5:2;
+                        c.drawLine(8+4*j,16-h,8+4*j,16+h,pen);
+                    }
+                }
+                c.restore();
+            }
+        };
+    }
+
     private TextView action(String value, Runnable callback) {
         TextView view = text(value, 14, accent);
         view.setGravity(Gravity.CENTER);
         view.setMinHeight(dp(48));
         view.setPadding(dp(12), dp(8), dp(12), dp(8));
-        view.setBackground(touchSurface(panelColor, outline));
+        view.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        view.setBackground(controlSurface(false));
         view.setOnClickListener(ignored -> callback.run());
         return view;
     }
@@ -449,7 +527,7 @@ public class RadarActivity extends Activity {
     private void activeButton(TextView button, boolean active) {
         button.setSelected(active);
         button.setTextColor(active ? background : accent);
-        button.setBackground(touchSurface(active ? accent : panelColor, active ? 0 : outline));
+        button.setBackground(controlSurface(active));
     }
 
     private void gap(LinearLayout parent, int height) {
@@ -500,28 +578,61 @@ public class RadarActivity extends Activity {
         setContentView(pages);
 
         LinearLayout brand = column();
-        TextView title = text("AirScanner", 30, foreground);
+        TextView title = text("AirScanner", getResources().getConfiguration().smallestScreenWidthDp<360?17:21, foreground);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        brand.addView(title);
+        LinearLayout wordmark=new LinearLayout(this);
+        wordmark.setGravity(Gravity.CENTER_VERTICAL);
+        title.setMaxLines(1);
+        title.setAutoSizeTextTypeUniformWithConfiguration(13,21,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        wordmark.addView(title,new LinearLayout.LayoutParams(-2,-2));
+        TextView version=text("v"+AirUpdates.VERSION,11,accent);
+        version.setTypeface(Typeface.DEFAULT_BOLD);
+        version.setPadding(dp(6),dp(3),dp(6),dp(3));
+        version.setBackground(rounded(panelColor,outline));
+        LinearLayout.LayoutParams badge=new LinearLayout.LayoutParams(-2,-2);
+        badge.leftMargin=dp(6);
+        wordmark.addView(version,badge);
+        brand.addView(wordmark);
         brand.addView(text("Coded By AcidCookie", 13, accent));
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView icon=new ImageView(this);
+        icon.setImageResource(getApplicationInfo().icon);
+        LinearLayout.LayoutParams iconBox=new LinearLayout.LayoutParams(dp(40),dp(40));
+        iconBox.rightMargin=dp(9);
+        top.addView(icon,iconBox);
         top.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView settings = action("⚙  Settings", this::openSettings);
-        top.addView(settings);
+        TextView settings = action("⚙", this::openSettings);
+        settings.setTextSize(23);
+        settings.setContentDescription("Settings");
+        TextView usbButton=action("USB",()->findUsb(true));
+        usbButton.setPadding(0,0,0,0);
+        usbButton.setTextSize(13);
+        LinearLayout.LayoutParams usbBox=new LinearLayout.LayoutParams(dp(50),dp(48));
+        usbBox.rightMargin=dp(6);
+        top.addView(usbButton,usbBox);
+        settings.setPadding(0,0,0,0);
+        top.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(48)));
         root.addView(top);
         LinearLayout statusRow = new LinearLayout(this);
         statusRow.setGravity(Gravity.CENTER_VERTICAL);
         status = text("", 13, muted);
-        statusRow.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
-        statusRow.addView(action("USB", () -> findUsb(true)));
+        LinearLayout telemetry=column();
+        telemetry.addView(status);
+        moduleLine=text("",12,muted);
+        telemetry.addView(moduleLine);
+        statusRow.addView(telemetry, new LinearLayout.LayoutParams(0, -2, 1));
+        statusRow.setPadding(0,dp(8),0,dp(3));
         root.addView(statusRow);
         gap(root, 8);
-        LinearLayout radarColumn = column();
-        LinearLayout devicesColumn = column();
-        if (layout == 0) root.addView(radarColumn);
-        root.addView(devicesColumn);
-        if (layout == 1) root.addView(radarColumn);
+        scannerPanes=new LinearLayout(this);
+        root.addView(scannerPanes);
+        radarColumn=column();
+        devicesColumn=column();
+        if(layout==0) scannerPanes.addView(radarColumn);
+        scannerPanes.addView(devicesColumn);
+        if(layout==1) scannerPanes.addView(radarColumn);
+        arrangeScanner();
 
         radar = new RadarView(this);
         radarColumn.addView(radar, new LinearLayout.LayoutParams(-1, dp(205)));
@@ -835,8 +946,16 @@ public class RadarActivity extends Activity {
         }
         devices.values().removeIf(device -> now - device.seen > 120000 && !device.address.equals(selected));
         boolean live = reader != null && lastUsbMessage != 0 && now - lastUsbMessage < 9000;
-        status.setText(live ? "●  LIVE  ·  XIAO USB"
-            : reader != null && now - usbOpened > 9000 ? "XIAO connected  ·  no recent data" : connectionStatus);
+        if(!programming && probeStatus!=null && probeStatus.isShown() && probeMessage.isEmpty()) {
+            String state=boardStatus();
+            if(!state.contentEquals(probeStatus.getText())) probeStatus.setText(state);
+        }
+        String identity=probeIdentity;
+        String detail=attached==null?"":identity.isEmpty()?"USB probe  ·  Firmware not reported":identity;
+        if(!detail.contentEquals(moduleLine.getText())) moduleLine.setText(detail);
+        moduleLine.setVisibility(attached==null?View.GONE:View.VISIBLE);
+        status.setText(live ? "●  LIVE  ·  USB"
+            : reader != null && now - usbOpened > 9000 ? "USB connected  ·  no recent data" : connectionStatus);
         status.setTextColor(live ? accent : amber);
         scroll.setVisibility(informationPage == null && selected == null ? View.VISIBLE : View.GONE);
         focusScroll.setVisibility(informationPage == null && selected != null ? View.VISIBLE : View.GONE);
@@ -1230,12 +1349,27 @@ public class RadarActivity extends Activity {
     private ProgressBar progress;
     private String probeMessage="";
     private String boardStatus() {
-        if(attached==null) return "Connect one XIAO via USB OTG and allow access.";
+        if(attached==null) return probeMessage.startsWith("Stopped")?probeMessage:"Connect one XIAO via USB OTG and allow access.";
         if(!probeMessage.isEmpty()) return probeMessage;
-        return lastUsbMessage>0?"XIAO connected  ·  Receiving data":"USB connected  ·  Ready to check";
+        return lastUsbMessage>0 && SystemClock.elapsedRealtime()-lastUsbMessage<9000?"USB connected  ·  Receiving data":"USB connected  ·  Ready to check";
     }
     private String updateError;
 
+    private void toolsCard(LinearLayout body) {
+        LinearLayout updates=section(body,"Updates & firmware");
+        settingsLink(updates,"Flash XIAO","USB OTG",this::showTools);
+        settingsLink(updates,"Update AirScanner","v"+AirUpdates.VERSION,this::showUpdate);
+    }
+
+    private void boardControls() {
+        if(flashButton==null) return;
+        boolean enabled=!programming && attached!=null && usb.hasPermission(attached);
+        for(TextView b:new TextView[]{flashButton,testButton}) {
+            b.setEnabled(enabled);
+            b.setAlpha(enabled?1f:0.4f);
+        }
+        if(!programming) probeStatus.setText(boardStatus());
+    }
     private void showTools() {
         LinearLayout body=dialogBody();
         LinearLayout board=section(body,"XIAO ESP32-C3   /   USB OTG");
@@ -1246,7 +1380,7 @@ public class RadarActivity extends Activity {
         progress.setProgressTintList(ColorStateList.valueOf(accent));
         progress.setVisibility(View.GONE);
         board.addView(progress,new LinearLayout.LayoutParams(-1,dp(12)));
-        TextView note=text("AirScanner probe 1.66.9-r2  ·  4 MB\nOffline install · Allow 1–2 minutes. Checking restarts the probe. Flashing replaces all board data.",14,muted);
+        TextView note=text("AirScanner probe 1.70.1  ·  4 MB\nOffline install · Allow 1–2 minutes. Checking restarts the probe. Flashing replaces all board data.",14,muted);
         note.setPadding(dp(12),dp(10),dp(12),dp(14));
         board.addView(note);
         testButton=action("Check board",()->prepareFlash(false));
@@ -1255,7 +1389,18 @@ public class RadarActivity extends Activity {
         flashButton=action("Flash firmware",()->prepareFlash(true));
         activeButton(flashButton,true);
         board.addView(flashButton);
-        LinearLayout app=section(body,"AirScanner   /   "+AirUpdates.VERSION);
+        boardControls();
+        settingsLink(body,"Reconnect USB","",()->{if(!programming) findUsb(true);});
+        settingsLink(body,"Desktop Web Flasher","",()->openWeb("https://viruskrew.github.io/AirScanner/"));
+        showInformation("Flash XIAO",body,()->{
+            if(!programming) showSettings();
+            else Toast.makeText(this,"Keep the XIAO connected until verification finishes",Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    private void showUpdate() {
+        LinearLayout body=dialogBody();
+        LinearLayout app=section(body,"Installed   /   AirScanner "+AirUpdates.VERSION);
         toggle(app,"Auto-check for updates",saved.getBoolean("autoCheck",true),value->{
             saved.edit().putBoolean("autoCheck",value).apply();
             if(value) checkRelease(true);
@@ -1268,11 +1413,8 @@ public class RadarActivity extends Activity {
         releaseButton=action("Open GitHub release ↗",()->openWeb(AirUpdates.RELEASES));
         app.addView(releaseButton);
         updateLabels();
-        settingsLink(body,"Desktop Web Flasher","",()->openWeb("https://viruskrew.github.io/AirScanner/"));
-        showInformation("Updates & firmware",body,()->{
-            if(!programming) showSettings();
-            else Toast.makeText(this,"Keep the XIAO connected until verification finishes",Toast.LENGTH_SHORT).show();
-        });
+        helpCard(body,"↓","How updates work","When enabled, AirScanner checks GitHub on launch once a day. You can also check manually. Open the release, download the APK and confirm the Android update. Your probe remains unchanged.");
+        showInformation("Update AirScanner",body,this::showSettings);
     }
 
     private void openWeb(String url) {
@@ -1377,6 +1519,7 @@ public class RadarActivity extends Activity {
                 flashButton.setAlpha(1f);
                 updateLabels();
                 if(foregroundActive) findUsb(false);
+                boardControls();
                 if(!message.startsWith("Stopped")) handler.postDelayed(()->{
                     if(!isDestroyed() && !programming && attached!=null && probeMessage.equals(message)) {
                         probeMessage=message+(lastUsbMessage>0?"\nProbe responding over USB.":"\nWaiting for data. Press RESET if needed.");
@@ -1423,12 +1566,16 @@ public class RadarActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setPadding(dp(13), dp(8), dp(11), dp(8));
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(dp(53));
+        row.setMinimumHeight(dp(56));
         row.setBackground(touchSurface(panelColor, 0));
+        LinearLayout.LayoutParams avatar=new LinearLayout.LayoutParams(dp(32),dp(32));
+        avatar.rightMargin=dp(10);
+        row.addView(badgeFor(label),avatar);
         TextView name = text(label, 15, foreground);
         row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
         if (!value.isEmpty()) {
             TextView current = text(value, 13, muted);
+            current.setMaxWidth(dp(126));
             current.setPadding(dp(8), 0, dp(8), 0);
             row.addView(current);
         }
@@ -1512,7 +1659,7 @@ public class RadarActivity extends Activity {
 
     private void showSettings() {
         LinearLayout body = dialogBody();
-        settingsLink(body, "Updates & firmware", AirUpdates.VERSION, this::showTools);
+        toolsCard(body);
         LinearLayout sound = section(body, "Sound & vibration");
         toggle(sound, "Tracking beeps", beepEnabled, checked -> {
             beepEnabled = checked;
@@ -1700,8 +1847,8 @@ public class RadarActivity extends Activity {
             "Connect a Seeed Studio XIAO ESP32-C3 running the AirScanner firmware over USB-C and allow USB access. "
             + "Scanner refresh controls how often the main list updates. XIAO keeps listening between updates.");
         helpCard(body, "↓", "Updates & firmware",
-            "Settings → Updates & firmware checks GitHub on launch once a day when enabled. Open a newer release to install its APK. "
-            + "For a Seeed XIAO ESP32-C3 with 4 MB, connect USB OTG and allow access. Check board restarts the probe without erasing. "
+            "Settings → Update AirScanner checks GitHub on launch once a day when enabled. Open a newer release to install its APK. "
+            + "Open Flash XIAO for a Seeed XIAO ESP32-C3 with 4 MB. Connect USB OTG and allow access. The scanner shows the firmware version when reported by the probe. Check board restarts the probe without erasing. "
             + "Flash firmware replaces all board data with the offline image. Keep the app open until verified. "
             + "If interrupted, hold BOOT while reconnecting, release it and retry. The desktop Web Flasher is also available.");
         helpCard(body, "≋", "Filter the list",
@@ -1784,7 +1931,7 @@ public class RadarActivity extends Activity {
                 Toast.makeText(this, PROFILE, Toast.LENGTH_LONG).show();
             }
         }));
-        settingsLink(body, "Updates & firmware", AirUpdates.VERSION, this::showTools);
+        toolsCard(body);
         showInformation("About AcidCookie", body, this::showSettings);
     }
 
@@ -1794,7 +1941,7 @@ public class RadarActivity extends Activity {
     }
 
     private void findUsb(boolean interactive) {
-        if (usb == null || programming) return;
+        if (usb == null || programming || isDestroyed()) return;
         if (attached != null && usb.getDeviceList().containsKey(attached.getDeviceName())) return;
         if (attached != null) disconnect();
         for (UsbDevice device : usb.getDeviceList().values()) {
@@ -1812,6 +1959,8 @@ public class RadarActivity extends Activity {
             return;
         }
         if (interactive) connectionStatus = "Connect XIAO via USB-C";
+        if(!usb.getDeviceList().isEmpty()) connectionStatus="Unsupported USB device";
+        boardControls();
     }
 
     private void disconnect() {
@@ -1821,6 +1970,7 @@ public class RadarActivity extends Activity {
         }
         reader = null;
         attached = null;
+        probeIdentity="";
         lastUsbMessage = 0;
         requested = null;
     }
@@ -1828,9 +1978,10 @@ public class RadarActivity extends Activity {
     private void connect(UsbDevice device) {
         if (programming || reader != null || isDestroyed()) return;
         attached = device;
-        if(probeStatus!=null) probeStatus.setText(boardStatus());
+        probeIdentity="";
+        boardControls();
         usbOpened = SystemClock.elapsedRealtime();
-        connectionStatus = "XIAO connected  ·  awaiting BLE data";
+        connectionStatus = "USB connected  ·  awaiting BLE data";
         Thread previous = previousReader;
         reader = new Thread(() -> {
             try {
@@ -1882,7 +2033,7 @@ public class RadarActivity extends Activity {
                 int received = connection.bulkTransfer(input, buffer, buffer.length, 400);
                 for (int i = 0; i < received; i++) {
                     if (buffer[i] == '\n') {
-                        if (!overflow) acceptLine(line.toString(StandardCharsets.US_ASCII.name()).trim());
+                        if (!overflow && !owner.isInterrupted()) acceptLine(line.toString(StandardCharsets.US_ASCII.name()).trim());
                         line.reset();
                         overflow = false;
                     } else if (line.size() < 256) line.write(buffer[i]);
@@ -1893,6 +2044,7 @@ public class RadarActivity extends Activity {
             handler.post(() -> {
                 if (reader != owner) return;
                 disconnect();
+                boardControls();
                 connectionStatus = "USB connection failed  ·  tap USB to retry";
             });
         } finally {
@@ -1905,6 +2057,13 @@ public class RadarActivity extends Activity {
     }
 
     private void acceptLine(String line) {
+        if(line.startsWith("AIRSCANNER\t")) {
+            String[] fields=line.split("\t",-1);
+            if(fields.length==3 && fields[1].matches("[a-zA-Z0-9_.-]{1,40}") &&
+                fields[2].matches("[0-9]{1,4}[.][0-9]{1,4}[.][0-9]{1,4}"))
+                probeIdentity=fields[1].replace("XIAO_ESP32C3","XIAO ESP32-C3")+"  ·  FW "+fields[2];
+            return;
+        }
         if (line.equals("RADAR1_READY") || line.equals("RADAR2_READY") || line.equals("BLE_SCAN_START")) {
             lastUsbMessage = SystemClock.elapsedRealtime();
             return;

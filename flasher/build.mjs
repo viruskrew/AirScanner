@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import {createHash} from "node:crypto";
 import {build} from "esbuild";
-const file="AirScanner-XIAO-ESP32C3-v1.66.9-r2.bin";
+const file="AirScanner-XIAO-ESP32C3-v1.70.1.bin";
 const data=fs.readFileSync(process.argv[2]);
 const hash=createHash("sha256").update(data).digest("hex");
 if(data.length!==4194304 || !fs.readFileSync("app.mjs","utf8").includes('"'+hash+'"')) throw Error("Unexpected firmware. Use the pinned release file.");

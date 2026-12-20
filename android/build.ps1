@@ -1,7 +1,7 @@
 param(
     [string]$Sdk = (Join-Path $env:LOCALAPPDATA 'Android\Sdk'),
     [string]$BuildDirectory = (Join-Path ([IO.Path]::GetTempPath()) 'airscanner-build'),
-    [string]$Firmware = (Join-Path $PSScriptRoot 'dist/probe.bin'),
+    [string]$Firmware = (Join-Path $PSScriptRoot 'dist/probe-1.70.1.bin'),
     [string]$Output = (Join-Path $PSScriptRoot 'dist\AirScanner-debug.apk')
 )
 $ErrorActionPreference = "Stop"
@@ -30,10 +30,10 @@ $assets = Join-Path $runDirectory 'assets'
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets') -Destination $assets -Recurse
 if (!(Test-Path -LiteralPath $Firmware)) {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Firmware) | Out-Null
-    Invoke-WebRequest -Uri 'https://github.com/viruskrew/AirScanner/releases/download/v1.66.9-r2/AirScanner-XIAO-ESP32C3-v1.66.9-r2.bin' -OutFile $Firmware
+    Invoke-WebRequest -Uri 'https://github.com/viruskrew/AirScanner/releases/download/v1.70.1/AirScanner-XIAO-ESP32C3-v1.70.1.bin' -OutFile $Firmware
 }
 Copy-Item -LiteralPath $Firmware -Destination (Join-Path $assets 'probe.bin')
-if ((Get-FileHash (Join-Path $assets 'probe.bin')).Hash -ne '91555b48618a44a2253f5f534649fcbf2bb529f537d015edd23e290e9204651e') {
+if ((Get-FileHash (Join-Path $assets 'probe.bin')).Hash -ne 'c2dcc11b60ff6841bc23c1401816a3d38bfcb15239c9b8025c72a42cf5b3b9f6') {
     throw 'Unexpected XIAO firmware SHA-256'
 }
 Invoke-BuildTool javac @('--release','11','-encoding','UTF-8','-cp',$jar,'-d',$classes,

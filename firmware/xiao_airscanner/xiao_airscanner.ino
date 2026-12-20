@@ -55,7 +55,9 @@ void setup() {
 }
 
 void loop() {
+  // Keep the old heartbeat for earlier Android clients.
   Serial.println("RADAR1_READY");
+  Serial.printf("AIRSCANNER\t%s\t1.70.1\n", ARDUINO_BOARD);
   scanner->start(1, false);
   scanner->clearResults();
 }

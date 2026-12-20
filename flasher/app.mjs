@@ -3,8 +3,8 @@ import {md5} from "js-md5";
 
 const byId = id => document.getElementById(id);
 const button = byId("main"), bar = byId("bar"), consent = byId("consent");
-const imageName = "AirScanner-XIAO-ESP32C3-v1.66.9-r2.bin";
-const digest = "91555b48618a44a2253f5f534649fcbf2bb529f537d015edd23e290e9204651e";
+const imageName = "AirScanner-XIAO-ESP32C3-v1.70.1.bin";
+const digest = "c2dcc11b60ff6841bc23c1401816a3d38bfcb15239c9b8025c72a42cf5b3b9f6";
 const filters = [{usbVendorId:0x303a, usbProductId:0x1001}];
 let loader, transport, port, firmware, state = "idle";
 

@@ -4,11 +4,11 @@ The [hosted installer](https://viruskrew.github.io/AirScanner/) uses Web Serial 
 
 ## Build the site
 
-Use Node.js 20 or later. Download the [AirScanner firmware](https://github.com/viruskrew/AirScanner/releases/download/v1.66.9-r2/AirScanner-XIAO-ESP32C3-v1.66.9-r2.bin) into this directory. From this directory run
+Use Node.js 20 or later. Download the [AirScanner firmware](https://github.com/viruskrew/AirScanner/releases/download/v1.70.1/AirScanner-XIAO-ESP32C3-v1.70.1.bin) into this directory. From this directory run
 
 ```sh
 npm ci --ignore-scripts
-node build.mjs AirScanner-XIAO-ESP32C3-v1.66.9-r2.bin
+node build.mjs AirScanner-XIAO-ESP32C3-v1.70.1.bin
 python -m http.server 8080 --bind 127.0.0.1 --directory dist
 ```
 

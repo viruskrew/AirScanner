@@ -6,7 +6,42 @@ Scan your car, room, or workspace with a Seeed Studio XIAO ESP32-C3. Move the US
 
 ![AirScanner concept illustration. A person holds a phone and a cable-connected XIAO antenna near a parked vehicle.](docs/images/airscanner-hero.jpg)
 
-[Quick start](#quick-start) · [Screenshots](#screenshots) · [Build the probe](#build-the-handheld-probe) · [Flash the XIAO](#flash-the-xiao) · [Supported boards](#board-compatibility) · [ADB](#android-debug-bridge)
+[Flash from Android](#flash-from-the-android-app) · [Web Flasher](https://viruskrew.github.io/AirScanner/) · [Screenshots](#screenshots) · [Build the probe](#build-the-handheld-probe) · [Flash the XIAO](#flash-the-xiao) · [Supported boards](#board-compatibility) · [ADB](#android-debug-bridge)
+
+## Quick start
+
+**[Download AirScanner 1.70.1 for Android](https://github.com/viruskrew/AirScanner/releases/download/v1.70.1/AirScanner-EN-1.70.1.apk)** · [Release notes and checksums](https://github.com/viruskrew/AirScanner/releases/tag/v1.70.1)
+
+You need Android 8.0 or later with USB host support, a USB data cable and a **Seeed Studio XIAO ESP32-C3 (4 MB)** with its 2.4 GHz antenna attached. Install the APK, then choose **one** setup method below. If your probe already runs AirScanner, connect it and start scanning.
+
+> **Before flashing** · Both installers replace all data on the board. Back up anything you need and confirm the exact board model. Keep the cable connected until verification finishes.
+
+### Flash from the Android app
+
+**No computer or Arduino IDE required.** The APK includes the firmware for offline installation.
+
+1. Connect the XIAO to your phone via USB OTG. Open **AirScanner EN** and allow USB access.
+2. Open **⚙ Settings → Updates & firmware → Flash XIAO**. Tap **Check board** to verify the chip and flash size. This restarts the probe without erasing it.
+3. Tap **Flash firmware**, confirm **Flash XIAO** and keep the app open for about 1–2 minutes. Wait for **Firmware verified**.
+4. Return to the scanner. Look for **LIVE · USB** and **XIAO ESP32-C3 · FW 1.70.1**. Tap a nearby device to follow its signal.
+
+If the buttons are disabled, check the data cable and USB permission, then tap **Reconnect USB**. For recovery, hold **BOOT** while reconnecting the board, release it and retry.
+
+### Flash from a computer
+
+**[Open the AirScanner Web Flasher →](https://viruskrew.github.io/AirScanner/)**
+
+1. Open the link in desktop Chrome or Edge. Connect the XIAO to your computer and close any serial monitor.
+2. Click **Connect XIAO**, select the Espressif USB JTAG/serial port, confirm the model and click **Install firmware**.
+3. Wait for verification, then move the XIAO to your phone. Open AirScanner and grant USB access.
+
+[Download the merged 4 MB firmware](https://github.com/viruskrew/AirScanner/releases/download/v1.70.1/AirScanner-XIAO-ESP32C3-v1.70.1.bin) · [Build from source](#flash-the-xiao)
+
+### Update AirScanner
+
+Open **Settings → Updates & firmware → Update AirScanner**. With **Auto-check for updates** enabled, the app checks GitHub at launch up to once a day. The switch is saved on this phone. Use **Check for updates** at any time. When a newer version is available, open the release, download its APK and confirm the Android update.
+
+The version beside the logo belongs to the Android app. The USB line shows the board preset and firmware version reported by the probe. Older firmware can still scan without reporting a version. Updating the APK leaves the board unchanged.
 
 ## Screenshots
 
@@ -32,22 +67,6 @@ A phone-only scanner puts the antenna inside the handset. AirScanner moves the a
 
 In an early 30-second test per setup, the XIAO recorded **17 BLE addresses** and the Galaxy S24 Ultra recorded **10** from the same location in consecutive scans. That was one comparison of those setups. Reception varies with the antennas, orientation, surroundings, and how often nearby devices advertise.
 
-## Quick start
-
-> **[Open AirScanner Web Flasher →](https://viruskrew.github.io/AirScanner/)** · Seeed Studio XIAO ESP32-C3 (4 MB)
->
-> Skip step 1 below. Connect the board by USB, open the link in desktop Chrome or Edge, choose **Connect XIAO**, select the port and confirm **Install firmware**. This replaces all data on the board. Once verified, continue with step 2. No Arduino IDE required.
->
-> [Download firmware (.bin)](https://github.com/viruskrew/AirScanner/releases/download/v1.66.9-r2/AirScanner-XIAO-ESP32C3-v1.66.9-r2.bin) · [Android APK and checksums](https://github.com/viruskrew/AirScanner/releases/tag/v1.66.9-r2)
-
-**You need** an Android 8.0+ phone with USB host / OTG support, a **XIAO ESP32-C3** with its 2.4 GHz antenna, and a USB data cable. The setup was tested with a Galaxy S24 Ultra.
-
-1. **Flash the XIAO.** On a computer, open the AirScanner sketch in Arduino IDE and upload it using the **XIAO_ESP32C3** preset. [See the flashing guide below](#flash-the-xiao) for the board package and USB settings.
-2. **Install the APK.** Download the AirScanner APK from the project's **Releases** page. Open it from Downloads on your phone and allow installation from that source if Android prompts you. Open **AirScanner EN**. [Android installation help](https://support.google.com/android/answer/9457058)
-3. **Connect and scan.** Unplug XIAO from the computer, connect it to the phone with a data cable and allow the app to access the USB device. Wait for **LIVE · XIAO USB**, then tap a device to track its signal.
-
-The XIAO supplies the BLE radio. Android's **USB debugging** is only needed for wired ADB, while normal scanning uses the app's USB access prompt. [Android USB host documentation](https://developer.android.com/develop/connectivity/usb/host)
-
 ## Build the handheld probe
 
 ![Illustrated card mount with the XIAO ESP32-C3, USB-C cable and external BLE antenna.](docs/images/card-mount.jpg)
@@ -67,7 +86,7 @@ A device must be emitting BLE advertising packets for the scanner to find it. RS
 
 ## Flash the XIAO
 
-This guide uses Arduino IDE and **esp32 by Espressif Systems 3.3.6**, the version used to compile the firmware in this draft. The sketch uses the BLE library supplied by the ESP32 core.
+This guide uses Arduino IDE and **esp32 by Espressif Systems 3.3.6**, the version used to compile the release firmware. The sketch uses the BLE library supplied by the ESP32 core.
 
 ### Install the Arduino board package
 
@@ -96,13 +115,13 @@ From the repository root, add the ESP32 index URL, install the core and compile.
 
 ```sh
 arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
-arduino-cli core install espressif:esp32@3.3.6 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+arduino-cli core install esp32:esp32@3.3.6 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
 arduino-cli board list
-arduino-cli compile --fqbn espressif:esp32:XIAO_ESP32C3:CDCOnBoot=default firmware/xiao_airscanner
-arduino-cli compile --upload --fqbn espressif:esp32:XIAO_ESP32C3:CDCOnBoot=default --port YOUR_PORT firmware/xiao_airscanner
+arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32C3:CDCOnBoot=default firmware/xiao_airscanner
+arduino-cli compile --upload --fqbn esp32:esp32:XIAO_ESP32C3:CDCOnBoot=default --port YOUR_PORT firmware/xiao_airscanner
 ```
 
-On this XIAO board preset, the CLI value `CDCOnBoot=default` corresponds to **Enabled** in Arduino IDE.
+For a manually installed core, use the package ID from `arduino-cli core list`. On this XIAO board preset, the CLI value `CDCOnBoot=default` corresponds to **Enabled** in Arduino IDE.
 
 ### If something goes wrong
 
@@ -167,7 +186,7 @@ An ESP32 module is the chip-and-radio assembly. A development board adds power, 
 1. Select the exact board preset and compile the sketch in Arduino IDE. If the vendor labels one socket **UART** and the other **USB**, use the native USB path for the phone.
 2. Enable **USB CDC On Boot**. If the board offers more than one USB mode, select **Hardware CDC and JTAG**.
 3. Check for `RADAR1_READY` and `RADAR2` at 115200 on the computer. Then connect the board directly to the Android phone.
-4. Allow USB access in AirScanner and verify **LIVE · XIAO USB**, a populated device list, and changing dBm values for one selected device. For a USB-level check, use [wireless ADB](#wireless-debugging-with-the-xiao-plugged-in) and inspect the USB descriptor using `adb shell dumpsys usb`.
+4. Allow USB access in AirScanner and verify **LIVE · USB**, a populated device list, and changing dBm values for one selected device. For a USB-level check, use [wireless ADB](#wireless-debugging-with-the-xiao-plugged-in) and inspect the USB descriptor using `adb shell dumpsys usb`.
 
 Only a successful physical end-to-end check establishes verified Android support for that board.
 
@@ -196,7 +215,7 @@ Download the APK to the folder where you are running the commands, or use its pa
 
 ```sh
 adb devices -l
-adb install -r AirScanner-EN-1.66.9-r2.apk
+adb install -r AirScanner-EN-1.70.1.apk
 adb shell am start -n local.airscanner.radar.en/local.airscanner.radar.RadarActivity
 ```
 
@@ -204,7 +223,7 @@ For example, with the APK copied into the Platform-Tools folder, these are the c
 
 ```powershell
 .\adb.exe devices -l
-.\adb.exe install -r ".\AirScanner-EN-1.66.9-r2.apk"
+.\adb.exe install -r ".\AirScanner-EN-1.70.1.apk"
 ```
 
 An authorized phone appears as `device`. If it appears as `unauthorized`, unlock it and approve the prompt. If nothing appears, recheck the cable, USB debugging and the computer's Android USB driver. If more than one device is connected, use `adb -s DEVICE_SERIAL` in place of `adb` and copy the correct serial from `adb devices -l`.
@@ -246,6 +265,6 @@ Install **PowerShell 7**, a **JDK 17** with `javac` on PATH, **Android SDK Platf
 pwsh -File android/build.ps1
 ```
 
-The script creates `android/dist/AirScanner-debug.apk` and a local development signing key in your user profile. If your SDK is installed in a custom location, pass `-Sdk` with its directory. Keep your release signing key outside the repository.
+The build downloads the matching release firmware and verifies its SHA-256. For an offline build, pass `-Firmware` with the path to the merged release image. The script creates `android/dist/AirScanner-debug.apk` and a local development signing key in your user profile. If your SDK is installed in a custom location, pass `-Sdk` with its directory. Keep your release signing key outside the repository.
 
 **Coded By AcidCookie** · [viruskrew on GitHub](https://github.com/viruskrew)
