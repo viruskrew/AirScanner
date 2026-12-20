@@ -326,6 +326,8 @@ public class RadarActivity extends Activity {
                 if (attached != null && !usb.getDeviceList().containsKey(attached.getDeviceName())) {
                     disconnect();
                     connectionStatus = "XIAO disconnected";
+                    probeMessage="";
+                    if(probeStatus!=null) probeStatus.setText(boardStatus());
                 }
             }
         }
@@ -387,11 +389,14 @@ public class RadarActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        foregroundActive=true;
+        checkRelease(false);
         findUsb(false);
         handler.post(tick);
     }
 
     @Override protected void onPause() {
+        foregroundActive=false;
         handler.removeCallbacks(tick);
         if (tone != null) tone.stopTone();
         if (vibrator != null) vibrator.cancel();
@@ -1219,6 +1224,170 @@ public class RadarActivity extends Activity {
         return content;
     }
 
+    private static volatile boolean programming;
+    private boolean foregroundActive, checking;
+    private TextView probeStatus, checkStatus, checkButton, flashButton, testButton, releaseButton;
+    private ProgressBar progress;
+    private String probeMessage="";
+    private String boardStatus() {
+        if(attached==null) return "Connect one XIAO via USB OTG and allow access.";
+        if(!probeMessage.isEmpty()) return probeMessage;
+        return lastUsbMessage>0?"XIAO connected  ·  Receiving data":"USB connected  ·  Ready to check";
+    }
+    private String updateError;
+
+    private void showTools() {
+        LinearLayout body=dialogBody();
+        LinearLayout board=section(body,"XIAO ESP32-C3   /   USB OTG");
+        probeStatus=text(boardStatus(),15,foreground);
+        probeStatus.setPadding(dp(12),dp(12),dp(12),dp(10));
+        board.addView(probeStatus);
+        progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        progress.setProgressTintList(ColorStateList.valueOf(accent));
+        progress.setVisibility(View.GONE);
+        board.addView(progress,new LinearLayout.LayoutParams(-1,dp(12)));
+        TextView note=text("AirScanner probe 1.66.9-r2  ·  4 MB\nOffline install · Allow 1–2 minutes. Checking restarts the probe. Flashing replaces all board data.",14,muted);
+        note.setPadding(dp(12),dp(10),dp(12),dp(14));
+        board.addView(note);
+        testButton=action("Check board",()->prepareFlash(false));
+        board.addView(testButton);
+        gap(board,6);
+        flashButton=action("Flash firmware",()->prepareFlash(true));
+        activeButton(flashButton,true);
+        board.addView(flashButton);
+        LinearLayout app=section(body,"AirScanner   /   "+AirUpdates.VERSION);
+        toggle(app,"Auto-check for updates",saved.getBoolean("autoCheck",true),value->{
+            saved.edit().putBoolean("autoCheck",value).apply();
+            if(value) checkRelease(true);
+        });
+        checkStatus=text("",14,muted);
+        checkStatus.setPadding(dp(12),dp(6),dp(12),dp(12));
+        app.addView(checkStatus);
+        checkButton=action("Check for updates",()->checkRelease(true));
+        app.addView(checkButton);
+        releaseButton=action("Open GitHub release ↗",()->openWeb(AirUpdates.RELEASES));
+        app.addView(releaseButton);
+        updateLabels();
+        settingsLink(body,"Desktop Web Flasher","",()->openWeb("https://viruskrew.github.io/AirScanner/"));
+        showInformation("Updates & firmware",body,()->{
+            if(!programming) showSettings();
+            else Toast.makeText(this,"Keep the XIAO connected until verification finishes",Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    private void openWeb(String url) {
+        if(programming) return;
+        try { startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url))); }
+        catch(android.content.ActivityNotFoundException e) { Toast.makeText(this,"No browser found",Toast.LENGTH_SHORT).show(); }
+    }
+    private void updateLabels() {
+        if(checkStatus==null) return;
+        String tag=saved.getString("releaseTag","");
+        checkStatus.setText(checking?"Checking GitHub…":updateError!=null?updateError:
+            tag.isEmpty()?"Check GitHub at launch, at most once a day.":(AirUpdates.newer(tag)?"Update available · ":"No newer release · GitHub ")+tag);
+        checkButton.setEnabled(!checking && !programming);
+        releaseButton.setVisibility(AirUpdates.newer(tag)?View.VISIBLE:View.GONE);
+    }
+    private void checkRelease(boolean manual) {
+        if(checking || programming) return;
+        long age=System.currentTimeMillis()-saved.getLong("lastReleaseCheck",0);
+        if(!manual && (!saved.getBoolean("autoCheck",true) || (age>=0 && age<86400000L))) return;
+        checking=true;
+        updateLabels();
+        new Thread(()->{
+            String result=null;
+            try {result=AirUpdates.check();} catch(Exception ignored) {}
+            final String tag=result;
+            handler.post(()->{
+                if(isDestroyed()) return;
+                checking=false;
+                updateError=tag==null?"GitHub unavailable. Check your connection and retry.":null;
+                if(tag!=null) {
+                    saved.edit().putString("releaseTag",tag).putLong("lastReleaseCheck",System.currentTimeMillis()).apply();
+                    if(!manual && saved.getBoolean("autoCheck",true) && AirUpdates.newer(tag) && foregroundActive && !programming && !isFinishing())
+                        new AlertDialog.Builder(this).setTitle("AirScanner "+tag)
+                            .setMessage("A newer version is available on GitHub.")
+                            .setPositiveButton("View release",(d,i)->openWeb(AirUpdates.RELEASES))
+                            .setNegativeButton("Later",null).show();
+                }
+                updateLabels();
+            });
+        },"release-check").start();
+    }
+
+    private void prepareFlash(boolean install) {
+        if(programming) return;
+        UsbDevice board=attached;
+        if(board==null || !usb.hasPermission(board)) {
+            findUsb(true);
+            probeStatus.setText("Connect one XIAO and grant USB access, then try again.");
+            return;
+        }
+        if(!install) {program(board,false);return;}
+        new AlertDialog.Builder(this).setTitle("Flash this XIAO?")
+            .setMessage("Confirm this is a Seeed Studio XIAO ESP32-C3 (4 MB). All existing firmware, settings and files on the board will be replaced. Keep the phone and cable connected until verification finishes.")
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Flash XIAO",(d,i)->program(board,true)).show();
+    }
+
+    private void program(UsbDevice board,boolean install) {
+        if(programming) return;
+        if(board!=attached || !usb.hasPermission(board) || usb.getDeviceList().values().stream()
+                .filter(b->b.getVendorId()==0x303a && b.getProductId()==0x1001).count()!=1) {
+            probeStatus.setText("Connect exactly one XIAO and retry.");
+            return;
+        }
+        programming=true;
+        disconnect();
+        final Thread old=previousReader;
+        testButton.setEnabled(false);
+        flashButton.setEnabled(false);
+        testButton.setAlpha(0.42f);
+        flashButton.setAlpha(0.42f);
+        progress.setProgress(0);
+        progress.setVisibility(View.VISIBLE);
+        probeStatus.setText("Checking bundled firmware…");
+        connectionStatus="XIAO maintenance";
+        lastUsbMessage=0;
+        updateLabels();
+        new Thread(()->{
+            String result;
+            try(java.io.InputStream image=getAssets().open("probe.bin")) {
+                if(old!=null) old.join(3000);
+                lastUsbMessage=0;
+                if(old!=null && old.isAlive()) throw new java.io.IOException("Scanner is busy. Try again.");
+                new XiaoFlash(usb,board,(phase,pct)->handler.post(()->{
+                    progress.setProgress(pct);
+                    probeStatus.setText(phase+"  ·  "+pct+"%");
+                })).run(image,install);
+                result=install?"Firmware verified  ·  100%":"ESP32-C3  ·  4 MB  ·  Ready";
+            } catch(Exception ex) {
+                result="Stopped · "+(ex instanceof java.io.IOException?ex.getMessage():"USB error. Reconnect in BOOT mode and retry.");
+            }
+            final String message=result;
+            handler.post(()->{
+                programming=false;
+                if(isDestroyed()) return;
+                probeMessage=message;
+                probeStatus.setText(message);
+                progress.setVisibility(View.GONE);
+                testButton.setEnabled(true);
+                flashButton.setEnabled(true);
+                testButton.setAlpha(1f);
+                flashButton.setAlpha(1f);
+                updateLabels();
+                if(foregroundActive) findUsb(false);
+                if(!message.startsWith("Stopped")) handler.postDelayed(()->{
+                    if(!isDestroyed() && !programming && attached!=null && probeMessage.equals(message)) {
+                        probeMessage=message+(lastUsbMessage>0?"\nProbe responding over USB.":"\nWaiting for data. Press RESET if needed.");
+                        probeStatus.setText(probeMessage);
+                    }
+                },5500);
+            });
+        },"xiao-maintenance").start();
+    }
+
+
     private void openSettings() {
         settingsPosition = 0;
         showSettings();
@@ -1343,6 +1512,7 @@ public class RadarActivity extends Activity {
 
     private void showSettings() {
         LinearLayout body = dialogBody();
+        settingsLink(body, "Updates & firmware", AirUpdates.VERSION, this::showTools);
         LinearLayout sound = section(body, "Sound & vibration");
         toggle(sound, "Tracking beeps", beepEnabled, checked -> {
             beepEnabled = checked;
@@ -1529,6 +1699,11 @@ public class RadarActivity extends Activity {
         helpCard(body, "⌁", "Connect & scan",
             "Connect a Seeed Studio XIAO ESP32-C3 running the AirScanner firmware over USB-C and allow USB access. "
             + "Scanner refresh controls how often the main list updates. XIAO keeps listening between updates.");
+        helpCard(body, "↓", "Updates & firmware",
+            "Settings → Updates & firmware checks GitHub on launch once a day when enabled. Open a newer release to install its APK. "
+            + "For a Seeed XIAO ESP32-C3 with 4 MB, connect USB OTG and allow access. Check board restarts the probe without erasing. "
+            + "Flash firmware replaces all board data with the offline image. Keep the app open until verified. "
+            + "If interrupted, hold BOOT while reconnecting, release it and retry. The desktop Web Flasher is also available.");
         helpCard(body, "≋", "Filter the list",
             "Weak + strong starts at −105 dBm, Balanced at −90 dBm and Strong only at −65 dBm. "
             + "Use the slider to pick any level between −105 and −50 dBm. −45 dBm is stronger than −75 dBm.");
@@ -1609,6 +1784,7 @@ public class RadarActivity extends Activity {
                 Toast.makeText(this, PROFILE, Toast.LENGTH_LONG).show();
             }
         }));
+        settingsLink(body, "Updates & firmware", AirUpdates.VERSION, this::showTools);
         showInformation("About AcidCookie", body, this::showSettings);
     }
 
@@ -1618,7 +1794,7 @@ public class RadarActivity extends Activity {
     }
 
     private void findUsb(boolean interactive) {
-        if (usb == null) return;
+        if (usb == null || programming) return;
         if (attached != null && usb.getDeviceList().containsKey(attached.getDeviceName())) return;
         if (attached != null) disconnect();
         for (UsbDevice device : usb.getDeviceList().values()) {
@@ -1650,8 +1826,9 @@ public class RadarActivity extends Activity {
     }
 
     private void connect(UsbDevice device) {
-        if (reader != null || isDestroyed()) return;
+        if (programming || reader != null || isDestroyed()) return;
         attached = device;
+        if(probeStatus!=null) probeStatus.setText(boardStatus());
         usbOpened = SystemClock.elapsedRealtime();
         connectionStatus = "XIAO connected  ·  awaiting BLE data";
         Thread previous = previousReader;

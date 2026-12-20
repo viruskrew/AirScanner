@@ -1,6 +1,7 @@
 param(
     [string]$Sdk = (Join-Path $env:LOCALAPPDATA 'Android\Sdk'),
     [string]$BuildDirectory = (Join-Path ([IO.Path]::GetTempPath()) 'airscanner-build'),
+    [string]$Firmware = (Join-Path $PSScriptRoot 'dist/probe.bin'),
     [string]$Output = (Join-Path $PSScriptRoot 'dist\AirScanner-debug.apk')
 )
 $ErrorActionPreference = "Stop"
@@ -25,13 +26,24 @@ $keystore = Join-Path $keyDirectory 'debug.keystore'
 $apk = [IO.Path]::GetFullPath($Output, (Get-Location).Path)
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $apk) | Out-Null
 
+$assets = Join-Path $runDirectory 'assets'
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets') -Destination $assets -Recurse
+if (!(Test-Path -LiteralPath $Firmware)) {
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Firmware) | Out-Null
+    Invoke-WebRequest -Uri 'https://github.com/viruskrew/AirScanner/releases/download/v1.66.9-r2/AirScanner-XIAO-ESP32C3-v1.66.9-r2.bin' -OutFile $Firmware
+}
+Copy-Item -LiteralPath $Firmware -Destination (Join-Path $assets 'probe.bin')
+if ((Get-FileHash (Join-Path $assets 'probe.bin')).Hash -ne '91555b48618a44a2253f5f534649fcbf2bb529f537d015edd23e290e9204651e') {
+    throw 'Unexpected XIAO firmware SHA-256'
+}
 Invoke-BuildTool javac @('--release','11','-encoding','UTF-8','-cp',$jar,'-d',$classes,
-    (Join-Path $PSScriptRoot 'RadarActivity.java'), (Join-Path $PSScriptRoot 'LiveDetector.java'))
+    (Join-Path $PSScriptRoot 'RadarActivity.java'), (Join-Path $PSScriptRoot 'LiveDetector.java'),
+    (Join-Path $PSScriptRoot 'XiaoFlash.java'), (Join-Path $PSScriptRoot 'AirUpdates.java'))
 $classFiles = @(Get-ChildItem -LiteralPath $classes -Recurse -Filter '*.class' | ForEach-Object FullName)
 Invoke-BuildTool "$tools\d8.bat" (@('--lib',$jar,'--min-api','26','--output',$dex) + $classFiles)
 Invoke-BuildTool "$tools\aapt2.exe" @('compile','--dir',(Join-Path $PSScriptRoot 'res'),'-o',$resources)
 Invoke-BuildTool "$tools\aapt2.exe" @('link','-o',$unsigned,'-I',$jar,'--manifest',
-    (Join-Path $PSScriptRoot 'AndroidManifest.xml'),'-A',(Join-Path $PSScriptRoot 'assets'),$resources)
+    (Join-Path $PSScriptRoot 'AndroidManifest.xml'),'-A',$assets,$resources)
 Push-Location $dex
 try { Invoke-BuildTool "$tools\aapt.exe" @('add',$unsigned,'classes.dex') } finally { Pop-Location }
 Invoke-BuildTool "$tools\zipalign.exe" @('-f','4',$unsigned,$aligned)
