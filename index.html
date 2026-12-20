@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#09131a">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>AirScanner · Web Flasher</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="icon" href="./mark.svg">
+<script defer src="./app.js"></script>
+</head>
+<body>
+<header><a class="brand" href="https://github.com/viruskrew/AirScanner"><img src="./mark.svg" width="34" height="34" alt="">AirScanner</a>
+<nav><a href="https://github.com/viruskrew/AirScanner#flash-the-xiao">Guide ↗</a><a href="https://github.com/viruskrew/AirScanner/releases/tag/v1.66.9-r2">Release ↗</a></nav></header>
+<main>
+<div class="hero">
+<section class="intro">
+<div class="eyebrow"><b></b> WEB FLASHER &nbsp; / &nbsp; v1.66.9-r2</div>
+<h1>Set up your<br><em>AirScanner</em> probe.</h1>
+<p>Install the firmware on a <strong>Seeed Studio XIAO ESP32-C3</strong> from your computer. No Arduino IDE required.</p>
+<ol><li>Attach the 2.4 GHz antenna to your XIAO.</li><li>Connect it with a USB data cable. Close any serial monitor.</li><li>Select the USB port in desktop Chrome or Edge.</li></ol>
+</section>
+<div class="visual"><img src="./probe.svg" alt="XIAO ESP32-C3 illustration with USB-C at the top and antenna socket near the bottom" width="420" height="335"><span> XIAO ESP32-C3 &nbsp; / &nbsp; 4 MB </span></div>
+</div>
+<section class="console" aria-label="Firmware installation">
+<div class="actions"><div class="feedback" role="status" aria-live="polite"><div class="label" id="phase">Checking browser</div>
+<p id="note">For USB installation, open this page in desktop Chrome or Edge.</p></div>
+<button id="main" disabled>Connect XIAO</button></div>
+<progress id="bar" max="100" value="0" hidden aria-label="Flash progress"></progress>
+<div id="approval" hidden><label><input type="checkbox" id="consent"> This is my XIAO ESP32-C3. I have backed it up and agree to overwrite its entire 4 MB flash, including stored data.</label><button id="cancel">Disconnect</button></div>
+<noscript>Enable JavaScript to connect to USB.</noscript>
+</section>
+<div class="links"><span>Firmware &nbsp;·&nbsp; 4 MB &nbsp;·&nbsp; offset 0x0</span><a href="./AirScanner-XIAO-ESP32C3-v1.66.9-r2.bin" download>Download .bin ↓</a><a href="./SHA256SUMS.txt">SHA-256</a></div>
+<section class="after"><div class="eyebrow">AFTER INSTALLATION</div>
+<h2>Move the probe to Android.</h2>
+<p><a href="https://github.com/viruskrew/AirScanner/releases/download/v1.66.9-r2/AirScanner-EN-1.66.9-r2.apk">Download the Android APK ↓</a> and open AirScanner. Connect the XIAO to your phone with a USB data cable, allow USB access and look for <strong>LIVE · XIAO USB</strong>.</p></section>
+<details><summary>Can't find the port or connect?</summary><p>Check the cable, disconnect other ESP boards and close Arduino IDE. Hold BOOT while plugging in the XIAO, then release it. Select the new port. If a write was interrupted, repeat the installation. Press RESET after a successful flash.</p></details>
+<details><summary>Which boards can I use?</summary><p>This image is only for the Seeed Studio XIAO ESP32-C3 with 4 MB flash. The flasher checks chip type and storage, but cannot identify the carrier board. <a href="https://github.com/viruskrew/AirScanner#board-compatibility">Other boards require their own build.</a></p></details>
+<footer>Flashing runs locally in your browser. No device data is uploaded. <a href="./licenses.txt">Licenses</a></footer>
+</main></body></html>
