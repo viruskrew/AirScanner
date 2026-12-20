@@ -1,10 +1,12 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.airscanner.radar.en" android:versionCode="4" android:versionName="1.70.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.airscanner.radar.en" android:versionCode="5" android:versionName="1.70.2">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <uses-feature android:name="android.hardware.usb.host" android:required="true" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <application android:label="AirScanner EN" android:icon="@mipmap/ic_airscanner" android:theme="@android:style/Theme.Material.NoActionBar"
         android:allowBackup="false">
+        <provider android:name="local.airscanner.radar.UpdateFile" android:authorities="local.airscanner.radar.en.update" android:exported="false" android:grantUriPermissions="true" />
         <activity android:name="local.airscanner.radar.RadarActivity" android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

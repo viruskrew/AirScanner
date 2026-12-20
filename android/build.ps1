@@ -38,7 +38,7 @@ if ((Get-FileHash (Join-Path $assets 'probe.bin')).Hash -ne 'c2dcc11b60ff6841bc2
 }
 Invoke-BuildTool javac @('--release','11','-encoding','UTF-8','-cp',$jar,'-d',$classes,
     (Join-Path $PSScriptRoot 'RadarActivity.java'), (Join-Path $PSScriptRoot 'LiveDetector.java'),
-    (Join-Path $PSScriptRoot 'XiaoFlash.java'), (Join-Path $PSScriptRoot 'AirUpdates.java'))
+    (Join-Path $PSScriptRoot 'XiaoFlash.java'), (Join-Path $PSScriptRoot 'AirUpdates.java'), (Join-Path $PSScriptRoot 'UpdateFile.java'))
 $classFiles = @(Get-ChildItem -LiteralPath $classes -Recurse -Filter '*.class' | ForEach-Object FullName)
 Invoke-BuildTool "$tools\d8.bat" (@('--lib',$jar,'--min-api','26','--output',$dex) + $classFiles)
 Invoke-BuildTool "$tools\aapt2.exe" @('compile','--dir',(Join-Path $PSScriptRoot 'res'),'-o',$resources)

@@ -10,7 +10,7 @@ Scan your car, room, or workspace with a Seeed Studio XIAO ESP32-C3. Move the US
 
 ## Quick start
 
-**[Download AirScanner 1.70.1 for Android](https://github.com/viruskrew/AirScanner/releases/download/v1.70.1/AirScanner-EN-1.70.1.apk)** · [Release notes and checksums](https://github.com/viruskrew/AirScanner/releases/tag/v1.70.1)
+**[Download AirScanner 1.70.2 for Android](https://github.com/viruskrew/AirScanner/releases/download/v1.70.2/AirScanner-EN-1.70.2.apk)** · [Release notes and checksums](https://github.com/viruskrew/AirScanner/releases/tag/v1.70.2)
 
 You need Android 8.0 or later with USB host support, a USB data cable and a **Seeed Studio XIAO ESP32-C3 (4 MB)** with its 2.4 GHz antenna attached. Install the APK, then choose **one** setup method below. If your probe already runs AirScanner, connect it and start scanning.
 
@@ -35,11 +35,13 @@ If the buttons are disabled, check the data cable and USB permission, then tap *
 2. Click **Connect XIAO**, select the Espressif USB JTAG/serial port, confirm the model and click **Install firmware**.
 3. Wait for verification, then move the XIAO to your phone. Open AirScanner and grant USB access.
 
-[Download the merged 4 MB firmware](https://github.com/viruskrew/AirScanner/releases/download/v1.70.1/AirScanner-XIAO-ESP32C3-v1.70.1.bin) · [Build from source](#flash-the-xiao)
+[Download the merged 4 MB firmware](https://github.com/viruskrew/AirScanner/releases/download/v1.70.2/AirScanner-XIAO-ESP32C3-v1.70.1.bin) · [Build from source](#flash-the-xiao)
 
 ### Update AirScanner
 
-Open **Settings → Updates & firmware → Update AirScanner**. With **Auto-check for updates** enabled, the app checks GitHub at launch up to once a day. The switch is saved on this phone. Use **Check for updates** at any time. When a newer version is available, open the release, download its APK and confirm the Android update.
+Open **Settings → Updates & firmware → Update AirScanner**. With **Auto-check for updates** enabled, the app checks GitHub at launch up to once a day. The switch is saved on this phone. Use **Check for updates** at any time. When a newer release is available, tap **Update to…**. AirScanner downloads the official APK, checks its SHA-256 against GitHub and verifies the package ID, newer version code and signing certificate against your installed copy. Android asks you to confirm installation. On first use, allow AirScanner as an installation source if prompted.
+
+**Coming from 1.70.1 or earlier?** Install the [1.70.2 APK](https://github.com/viruskrew/AirScanner/releases/download/v1.70.2/AirScanner-EN-1.70.2.apk) over your existing English version once. Future updates can run inside the app. The included XIAO firmware remains at **1.70.1**.
 
 The version beside the logo belongs to the Android app. The USB line shows the board preset and firmware version reported by the probe. Older firmware can still scan without reporting a version. Updating the APK leaves the board unchanged.
 
@@ -215,7 +217,7 @@ Download the APK to the folder where you are running the commands, or use its pa
 
 ```sh
 adb devices -l
-adb install -r AirScanner-EN-1.70.1.apk
+adb install -r AirScanner-EN-1.70.2.apk
 adb shell am start -n local.airscanner.radar.en/local.airscanner.radar.RadarActivity
 ```
 
@@ -223,7 +225,7 @@ For example, with the APK copied into the Platform-Tools folder, these are the c
 
 ```powershell
 .\adb.exe devices -l
-.\adb.exe install -r ".\AirScanner-EN-1.70.1.apk"
+.\adb.exe install -r ".\AirScanner-EN-1.70.2.apk"
 ```
 
 An authorized phone appears as `device`. If it appears as `unauthorized`, unlock it and approve the prompt. If nothing appears, recheck the cable, USB debugging and the computer's Android USB driver. If more than one device is connected, use `adb -s DEVICE_SERIAL` in place of `adb` and copy the correct serial from `adb devices -l`.

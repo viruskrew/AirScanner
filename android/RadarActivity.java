@@ -409,7 +409,10 @@ public class RadarActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         foregroundActive=true;
-        checkRelease(false);
+        if(returnFromInstallerSettings) {
+            returnFromInstallerSettings=false;
+            if(getPackageManager().canRequestPackageInstalls()) downloadUpdate();
+        } else checkRelease(false);
         findUsb(false);
         handler.post(tick);
     }
@@ -1398,24 +1401,118 @@ public class RadarActivity extends Activity {
         });
     }
 
+    private AirUpdates.Release latest,verified;
+    private ProgressBar apkProgress;
+    private boolean downloading,returnFromInstallerSettings;
+    private int downloadPercent;
+
     private void showUpdate() {
         LinearLayout body=dialogBody();
-        LinearLayout app=section(body,"Installed   /   AirScanner "+AirUpdates.VERSION);
-        toggle(app,"Auto-check for updates",saved.getBoolean("autoCheck",true),value->{
+        LinearLayout app=section(body,"AirScanner   /   Stable channel");
+        LinearLayout header=new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(12),dp(12),dp(10),dp(14));
+        ImageView logo=new ImageView(this);
+        logo.setImageResource(getApplicationInfo().icon);
+        header.addView(logo,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        LinearLayout info=column();
+        info.setPadding(dp(12),0,0,0);
+        TextView version=text("AirScanner "+AirUpdates.VERSION,19,foreground);
+        version.setTypeface(Typeface.DEFAULT_BOLD);
+        info.addView(version);
+        info.addView(text("Installed on this phone",13,muted));
+        header.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+        app.addView(header);
+        checkStatus=text("",15,accent);
+        checkStatus.setPadding(dp(12),dp(6),dp(12),dp(14));
+        app.addView(checkStatus);
+        apkProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        apkProgress.setProgressTintList(ColorStateList.valueOf(accent));
+        app.addView(apkProgress,new LinearLayout.LayoutParams(-1,dp(12)));
+        releaseButton=action("Download update",this::downloadUpdate);
+        activeButton(releaseButton,true);
+        app.addView(releaseButton);
+        gap(app,5);
+        checkButton=action("Check for updates",()->checkRelease(true));
+        app.addView(checkButton);
+        LinearLayout options=section(body,"Preferences");
+        toggle(options,"Auto-check for updates",saved.getBoolean("autoCheck",true),value->{
             saved.edit().putBoolean("autoCheck",value).apply();
             if(value) checkRelease(true);
         });
-        checkStatus=text("",14,muted);
-        checkStatus.setPadding(dp(12),dp(6),dp(12),dp(12));
-        app.addView(checkStatus);
-        checkButton=action("Check for updates",()->checkRelease(true));
-        app.addView(checkButton);
-        releaseButton=action("Open GitHub release ↗",()->openWeb(AirUpdates.RELEASES));
-        app.addView(releaseButton);
+        settingsLink(options,"Release notes","GitHub",()->openWeb(AirUpdates.RELEASES));
+        helpCard(body,"✓","Verified updates","Check at launch once a day or manually. AirScanner compares the APK with the release SHA-256, checks the app ID, version and signing certificate, then opens Android for confirmation. Firmware stays unchanged.");
         updateLabels();
-        helpCard(body,"↓","How updates work","When enabled, AirScanner checks GitHub on launch once a day. You can also check manually. Open the release, download the APK and confirm the Android update. Your probe remains unchanged.");
-        showInformation("Update AirScanner",body,this::showSettings);
+        showInformation("Update AirScanner",body,()->{
+            if(!downloading) showSettings();
+            else Toast.makeText(this,"Finishing update verification…",Toast.LENGTH_SHORT).show();
+        });
+        if(latest==null && AirUpdates.newer(saved.getString("releaseTag",""))) checkRelease(true);
     }
+
+    private void downloadUpdate() {
+        if(programming || checking || downloading || latest==null || !AirUpdates.newer(latest.tag)) return;
+        AirUpdates.Release release=latest;
+        boolean cached=release==verified && UpdateFile.file(this).exists();
+        downloading=true;
+        downloadPercent=cached?100:0;
+        updateError=null;
+        updateLabels();
+        new Thread(()->{
+            String failure=null;
+            try {
+                if(!cached) AirUpdates.download(this,release,pct->handler.post(()->{
+                    if(isDestroyed()) return;
+                    downloadPercent=pct;
+                    updateLabels();
+                }));
+                AirUpdates.verify(this,release,UpdateFile.file(this));
+            } catch(SecurityException e) {
+                failure="Update blocked. The checksum, version or signature does not match.";
+            } catch(Exception e) {
+                failure="Could not verify the download. Check your connection and retry.";
+            }
+            String message=failure;
+            handler.post(()->{
+                if(isDestroyed()) return;
+                downloading=false;
+                verified=message==null?release:null;
+                updateError=message;
+                updateLabels();
+                if(verified!=null && foregroundActive) installUpdate();
+            });
+        },"verified-update").start();
+    }
+
+    private void installUpdate() {
+        if(verified==null || programming) return;
+        try {
+            if(!getPackageManager().canRequestPackageInstalls()) {
+                new AlertDialog.Builder(this).setTitle("Allow AirScanner updates")
+                    .setMessage("Android needs permission to install updates from AirScanner. Allow this source, then return here to confirm the verified update.")
+                    .setNegativeButton("Later",null)
+                    .setPositiveButton("Open settings",(d,i)->{
+                        try {
+                            returnFromInstallerSettings=true;
+                            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                android.net.Uri.parse("package:"+getPackageName())));
+                        } catch(android.content.ActivityNotFoundException e) {
+                            returnFromInstallerSettings=false;
+                            Toast.makeText(this,"Installer settings unavailable",Toast.LENGTH_LONG).show();
+                        }
+                    }).show();
+                return;
+            }
+            Intent intent=new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(UpdateFile.uri(this),"application/vnd.android.package-archive");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(intent);
+        } catch(RuntimeException e) {
+            updateError="Android could not open the package installer.";
+            updateLabels();
+        }
+    }
+
 
     private void openWeb(String url) {
         if(programming) return;
@@ -1425,31 +1522,43 @@ public class RadarActivity extends Activity {
     private void updateLabels() {
         if(checkStatus==null) return;
         String tag=saved.getString("releaseTag","");
-        checkStatus.setText(checking?"Checking GitHub…":updateError!=null?updateError:
-            tag.isEmpty()?"Check GitHub at launch, at most once a day.":(AirUpdates.newer(tag)?"Update available · ":"No newer release · GitHub ")+tag);
-        checkButton.setEnabled(!checking && !programming);
-        releaseButton.setVisibility(AirUpdates.newer(tag)?View.VISIBLE:View.GONE);
+        boolean available=latest!=null && AirUpdates.newer(tag);
+        String label=tag.isEmpty()?"Ready to check for updates":AirUpdates.newer(tag)?"New version available  ·  "+tag:"Up to date  ·  "+tag;
+        if(verified!=null && verified==latest) label="SHA-256 and signature verified  ·  "+tag;
+        if(updateError!=null) label=updateError;
+        if(checking) label="Checking the official release…";
+        if(downloading) label=downloadPercent<100?"Downloading  ·  "+downloadPercent+"%":"Verifying SHA-256 and signature…";
+        checkStatus.setText(label);
+        apkProgress.setVisibility(downloading?View.VISIBLE:View.GONE);
+        apkProgress.setProgress(downloadPercent);
+        checkButton.setEnabled(!checking && !programming && !downloading);
+        releaseButton.setVisibility(available?View.VISIBLE:View.GONE);
+        releaseButton.setEnabled(!checking && !programming && !downloading);
+        releaseButton.setText(verified!=null && verified==latest?"Install verified update":"Update to "+tag);
     }
     private void checkRelease(boolean manual) {
-        if(checking || programming) return;
+        if(checking || programming || downloading) return;
         long age=System.currentTimeMillis()-saved.getLong("lastReleaseCheck",0);
         if(!manual && (!saved.getBoolean("autoCheck",true) || (age>=0 && age<86400000L))) return;
         checking=true;
         updateLabels();
         new Thread(()->{
-            String result=null;
+            AirUpdates.Release result=null;
             try {result=AirUpdates.check();} catch(Exception ignored) {}
-            final String tag=result;
+            final AirUpdates.Release release=result;
+            final String tag=result==null?null:result.tag;
             handler.post(()->{
                 if(isDestroyed()) return;
                 checking=false;
+                latest=release;
+                verified=null;
                 updateError=tag==null?"GitHub unavailable. Check your connection and retry.":null;
                 if(tag!=null) {
                     saved.edit().putString("releaseTag",tag).putLong("lastReleaseCheck",System.currentTimeMillis()).apply();
                     if(!manual && saved.getBoolean("autoCheck",true) && AirUpdates.newer(tag) && foregroundActive && !programming && !isFinishing())
                         new AlertDialog.Builder(this).setTitle("AirScanner "+tag)
-                            .setMessage("A newer version is available on GitHub.")
-                            .setPositiveButton("View release",(d,i)->openWeb(AirUpdates.RELEASES))
+                            .setMessage("An official update is ready. Verify and install it from AirScanner.")
+                            .setPositiveButton("View update",(d,i)->showUpdate())
                             .setNegativeButton("Later",null).show();
                 }
                 updateLabels();
@@ -1847,7 +1956,7 @@ public class RadarActivity extends Activity {
             "Connect a Seeed Studio XIAO ESP32-C3 running the AirScanner firmware over USB-C and allow USB access. "
             + "Scanner refresh controls how often the main list updates. XIAO keeps listening between updates.");
         helpCard(body, "↓", "Updates & firmware",
-            "Settings → Update AirScanner checks GitHub on launch once a day when enabled. Open a newer release to install its APK. "
+            "Settings → Update AirScanner checks GitHub on launch once a day when enabled. Tap Update to download and verify the APK, then confirm in Android. "
             + "Open Flash XIAO for a Seeed XIAO ESP32-C3 with 4 MB. Connect USB OTG and allow access. The scanner shows the firmware version when reported by the probe. Check board restarts the probe without erasing. "
             + "Flash firmware replaces all board data with the offline image. Keep the app open until verified. "
             + "If interrupted, hold BOOT while reconnecting, release it and retry. The desktop Web Flasher is also available.");
